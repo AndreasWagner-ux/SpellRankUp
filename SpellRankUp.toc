@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: SpellRankUp
+## Notes: Keeps your action bars on the highest spell rank and puts newly learned spells on a free slot. /sru
+## Author: Andreaswagner-ux
+## Version: 0.1.2
+## SavedVariables: SpellRankUpDB
+## X-License: GPL-3.0-or-later
+
+SpellRankUp.lua
