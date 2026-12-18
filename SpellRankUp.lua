@@ -84,6 +84,21 @@ local function SpellName(id)
 	return n
 end
 
+-- Ein Zauber, zwei Namen: im deutschen Client heißt Rang 1 von "Göttliche Pein" (Smite)
+-- "Heilige Pein". Über den Namen allein wären das zwei Zauber. Hier stehen alle Ränge
+-- solcher Zauber; weitere einfach als neue Zeile ergänzen.
+local GLEICHE = {
+	{ 585, 591, 598, 984, 1004, 6060, 10933, 10934 }, -- Heilige Pein / Göttliche Pein
+}
+local gruppe = {}
+for i, ids in ipairs(GLEICHE) do
+	for _, id in ipairs(ids) do gruppe[id] = "gruppe" .. i end
+end
+-- woran Ränge desselben Zaubers erkannt werden: die Gruppe oben, sonst der Name
+local function Schluessel(id)
+	return gruppe[id] or SpellName(id)
+end
+
 -- Rangnummer aus "Rang 3" / "Rank 3", 0 wenn der Zauber keine Ränge hat
 local function Rang(id)
 	local sub
@@ -99,12 +114,12 @@ local function Passiv(id)
 	return false
 end
 
--- bester bekannter Rang je Zaubername, aus dem Zauberbuch
+-- bester bekannter Rang je Zauber (siehe Schluessel), aus dem Zauberbuch
 local function Zauberbuch()
 	local buch = {}
 	local function Nehmen(id)
 		if not id or Geheim(id) then return end
-		local name = SpellName(id)
+		local name = Schluessel(id)
 		if not name then return end
 		local r = Rang(id)
 		local alt = buch[name]
@@ -161,10 +176,10 @@ local function FreierPlatz()
 	end
 end
 
-local function LiegtSchon(name)
+local function LiegtSchon(schluessel)
 	for slot = 1, ALLE_PLAETZE do
 		local id = SlotZauber(slot)
-		if id and SpellName(id) == name then return slot end
+		if id and Schluessel(id) == schluessel then return slot end
 	end
 end
 
@@ -176,12 +191,12 @@ local function Aufwerten(buch)
 		local id = SlotZauber(slot)
 		if id then
 			local name = SpellName(id)
-			local best = name and buch[name]
+			local best = name and buch[Schluessel(id)]
 			local r = Rang(id)
 			-- nur Zauber mit Rängen, und nur nach oben
 			if best and best.id ~= id and best.rang > 0 and best.rang > r then
 				Setzen(slot, best.id)
-				Print(("%s: Rang %d statt Rang %d (%s)"):format(name, best.rang, r, PlatzName(slot)))
+				Print(("%s: Rang %d statt Rang %d (%s)"):format(SpellName(best.id) or name, best.rang, r, PlatzName(slot)))
 			end
 		end
 	end
@@ -192,10 +207,10 @@ local function NeueEinsetzen(buch)
 	neuGelernt = {}
 	for _, id in ipairs(liste) do
 		local name = SpellName(id)
-		if name and not Passiv(id) and not LiegtSchon(name) then
+		if name and not Passiv(id) and not LiegtSchon(Schluessel(id)) then
 			local slot = FreierPlatz()
 			if slot then
-				local best = buch[name]
+				local best = buch[Schluessel(id)]
 				Setzen(slot, best and best.id or id)
 				Print(("%s neu auf %s gelegt."):format(name, PlatzName(slot)))
 			else
@@ -269,11 +284,11 @@ SlashCmdList.SPELLRANKUP = function(msg)
 		for slot = 1, 12 do
 			local id = SlotZauber(slot)
 			if id then
-				local name = SpellName(id)
+				local name = Schluessel(id)
 				local schon = false
 				for s2 = von, bis do
 					local id2 = SlotZauber(s2)
-					if id2 and SpellName(id2) == name then schon = true break end
+					if id2 and Schluessel(id2) == name then schon = true break end
 				end
 				if not schon then
 					local frei

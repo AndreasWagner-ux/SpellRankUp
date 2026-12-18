@@ -1,0 +1,41 @@
+# Makes a release by itself when the version in SpellRankUp.toc changes on main.
+# Can also be started by hand: Actions > Release > Run workflow.
+# The release text is the section "## Version x.y.z" in CHANGELOG.md.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [SpellRankUp.toc]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the zip and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^## Version: *//p' SpellRankUp.toc | tr -d '\r ')
+          test -n "$version"
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is already released, nothing to do."
+            exit 0
+          fi
+          tr -d '\r' < CHANGELOG.md | awk -v h="## Version $version" '
+            $0 == h { on = 1; next }
+            on && /^## / { exit }
+            on' > /tmp/notes.md
+          grep -q '[^[:space:]]' /tmp/notes.md || { echo "CHANGELOG.md has no section for $version"; exit 1; }
+          mkdir -p /tmp/build/SpellRankUp
+          cp -r *.lua SpellRankUp.toc README.md LICENSE /tmp/build/SpellRankUp/
+          (cd /tmp/build && zip -qr "/tmp/SpellRankUp-$version.zip" SpellRankUp)
+          gh release create "$tag" "/tmp/SpellRankUp-$version.zip" \
+            --target "$GITHUB_SHA" --title "SpellRankUp $version" --notes-file /tmp/notes.md --latest
